@@ -35,7 +35,7 @@ This file lists the third-party components distributed with or linked by the lib
 | XNNPACK (in TFLite) | fetched by TFLite 2.15.0 | BSD-3-Clause | `licenses/xnnpack/LICENSE` |
 | FP16 (in XNNPACK) | fetched by TFLite 2.15.0 | MIT | `licenses/FP16/LICENSE` |
 | NEON_2_SSE (in TFLite) | fetched by TFLite 2.15.0 | BSD-style (Intel) | `licenses/neon2sse/LICENSE` |
-| PortAudio | 19.8 dev, unreleased (master `e813847`) | MIT-style | `licenses/portaudio/LICENSE.txt` |
+| PortAudio | 19.8 dev, unreleased (master `628552c`) | MIT-style | `licenses/portaudio/LICENSE.txt` |
 | libdbus (built by `build-deps.sh`, static, Linux only) | 1.16.6 | AFL-2.1 OR GPL-2.0-or-later (AFL-2.1 used), plus TCL and the pycrypto notice for two files | `licenses/dbus/` |
 
 ## Models
