@@ -36,6 +36,7 @@ if(UFEEL_ENABLE_EMOTIONS)
         Emotions/TestEmotionDetector.cpp
         Emotions/TestEmotionModelSpec.cpp
         Emotions/TestEmotionResult.cpp
+        Emotions/Inference/TestAffectTracker.cpp
         Emotions/Inference/TestEmotionTracker.cpp
         Emotions/Inference/TestFaceCrop.cpp
         Emotions/Inference/TestFaceDetector.cpp
@@ -49,6 +50,7 @@ if(UFEEL_ENABLE_EYE_TRACKING)
         EyeTracking/IrisDetection/TestFaceDetection.cpp
         EyeTracking/IrisDetection/TestFaceLandmark.cpp
         EyeTracking/IrisDetection/TestIrisLandmark.cpp
+        EyeTracking/TestEyeAnatomy.cpp
         EyeTracking/TestEyeBlinkTracker.cpp
         EyeTracking/TestEyeGazeDirection.cpp
         EyeTracking/TestEyeTrackingCalibrationModel.cpp
@@ -62,6 +64,7 @@ endif()
 if(UFEEL_ENABLE_EYE_TRACKING OR UFEEL_ENABLE_HAND_TRACKING OR
    UFEEL_ENABLE_BODY_TRACKING)
     target_sources(run_library_unit_tests PRIVATE
+        Inference/TestCropRegion.cpp
         Inference/TestModelLoader.cpp
         Inference/TestOneEuroFilter.cpp
     )
@@ -81,6 +84,7 @@ endif()
 
 if(UFEEL_ENABLE_BODY_TRACKING)
     target_sources(run_library_unit_tests PRIVATE
+        BodyTracking/TestBodyModels.cpp
         BodyTracking/TestBodyPose.cpp
         BodyTracking/TestBodyTrackingDetector.cpp
     )

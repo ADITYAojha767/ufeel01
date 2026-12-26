@@ -61,6 +61,7 @@ namespace UFeel
         private UFeelStatus frameStatus = UFeelStatus.InvalidFrame;
         private long frameCapturedAt;
         private long sequence;
+        private bool releaseOnExit;
         private long lastMicrophoneCheck;
 
         public UFeelSession(
@@ -125,7 +126,7 @@ namespace UFeel
                 submittedAt = Clock.Now;
             }
 
-            wake.Set();
+            Wake();
         }
 
         /// <summary>Runs on the session thread, between two processing steps.</summary>
@@ -142,7 +143,7 @@ namespace UFeel
             }
 
             commands.Enqueue(pending);
-            wake.Set();
+            Wake();
 
             // * dispose may have drained the queue between the check above and the enqueue
             if (stopping)
@@ -168,7 +169,7 @@ namespace UFeel
             return ExecuteAsync(p =>
             {
                 p.SetSpeechToTextEnabled(enabled);
-                if (speechEnabled == enabled)
+                if (!SupportedFeatures.Includes(DetectionType.SpeechToText) || speechEnabled == enabled)
                     return;
 
                 speechEnabled = enabled;
@@ -281,9 +282,20 @@ namespace UFeel
             stopping = true;
             wake.Set();
 
+            if (Thread.CurrentThread == thread)
+            {
+                releaseOnExit = true;
+                return;
+            }
+
             if (thread.IsAlive)
                 thread.Join();
 
+            Release();
+        }
+
+        private void Release()
+        {
             CancelPendingCommands();
 
             try
@@ -295,6 +307,17 @@ namespace UFeel
             {
                 processor.Dispose();
                 wake.Dispose();
+            }
+        }
+
+        private void Wake()
+        {
+            try
+            {
+                wake.Set();
+            }
+            catch (ObjectDisposedException)
+            {
             }
         }
 
@@ -317,11 +340,14 @@ namespace UFeel
                 }
 #pragma warning restore CA1031, EPC12
             }
+
+            if (releaseOnExit)
+                Release();
         }
 
         private void RunCommands()
         {
-            while (!stopping && commands.TryDequeue(out IPendingCommand pending))
+            while (!stopping && commands.TryDequeue(out IPendingCommand? pending))
                 pending.Run(processor);
         }
 
@@ -360,7 +386,7 @@ namespace UFeel
 
         private void CancelPendingCommands()
         {
-            while (commands.TryDequeue(out IPendingCommand pending))
+            while (commands.TryDequeue(out IPendingCommand? pending))
                 pending.Cancel();
         }
 
@@ -374,7 +400,7 @@ namespace UFeel
                 lastActive = active;
             }
 
-            bool needsFrames = active.Includes(DetectionTypes.Image) || frameObserver != null;
+            bool needsFrames = active.Includes(DetectionTypes.Image) || frameObserver is { NeedsFrames: true };
             if (!needsFrames)
                 capture.Reset();
 

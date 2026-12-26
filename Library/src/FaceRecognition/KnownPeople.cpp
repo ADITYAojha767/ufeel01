@@ -11,7 +11,6 @@
 #include <istream>
 #include <iterator>
 #include <limits>
-#include <locale>
 #include <numeric>
 #include <optional>
 #include <ostream>
@@ -24,7 +23,6 @@ namespace
 
 constexpr auto FILE_HEADER = "UFEEL_PEOPLE_V1";
 constexpr auto MODEL_ID = "sface_2021dec_int8";
-constexpr std::size_t MAXIMUM_PEOPLE = 1000;
 constexpr float UNIT_LENGTH_TOLERANCE = 0.01F;
 
 } // namespace
@@ -134,26 +132,21 @@ auto KnownPeople::save(
     const std::string& path
 ) const -> bool
 {
-    return writeProfileFile(
-        pathFromUtf8(path),
-        [this](std::ostream& output) -> void {
-            output.imbue(std::locale::classic());
-            output.precision(std::numeric_limits<float>::max_digits10);
-            output << FILE_HEADER << '\n'
-                   << MODEL_ID << '\n'
-                   << nextId_ << ' ' << people_.size() << '\n';
-            for (auto const& person : people_)
+    return writeProfileFile(pathFromUtf8(path), [this](std::ostream& output) -> void {
+        output.precision(std::numeric_limits<float>::max_digits10);
+        output << FILE_HEADER << '\n'
+               << MODEL_ID << '\n'
+               << nextId_ << ' ' << people_.size() << '\n';
+        for (auto const& person : people_)
+        {
+            output << person.id;
+            for (float const value : person.embedding)
             {
-                output << person.id;
-                for (float const value : person.embedding)
-                {
-                    output << ' ' << value;
-                }
-                output << '\n';
+                output << ' ' << value;
             }
-        },
-        ProfileAccess::OwnerOnly
-    );
+            output << '\n';
+        }
+    });
 }
 
 auto KnownPeople::load(
@@ -161,21 +154,21 @@ auto KnownPeople::load(
 ) -> bool
 {
     return readProfileFile(pathFromUtf8(path), [this](std::istream& input) -> bool {
-        input.imbue(std::locale::classic());
         std::string header;
         std::string model;
         std::uint32_t nextId = 0;
         std::size_t count = 0;
         if (!(input >> header >> model >> nextId >> count) || header != FILE_HEADER ||
-            model != MODEL_ID || count > MAXIMUM_PEOPLE)
+            model != MODEL_ID)
         {
             return false;
         }
 
-        std::vector<Person> people(count);
+        std::vector<Person> people;
         std::uint32_t previousId = 0;
-        for (auto& person : people)
+        for (std::size_t i = 0; i < count; ++i)
         {
+            auto& person = people.emplace_back();
             input >> person.id;
             for (float& value : person.embedding)
             {

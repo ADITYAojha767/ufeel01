@@ -1,10 +1,14 @@
 #include "Inference/ModelLoader.hpp"
+#include "Library/TestSupport/ModelFolder.hpp"
+#include "opencv2/core.hpp"
 #include "opencv2/core/hal/interface.h"
 #include "opencv2/core/mat.hpp"
 #include "opencv2/core/types.hpp"
+#include "opencv2/imgproc.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <gtest/gtest.h>
 #include <memory>
 #include <stdexcept>
@@ -88,6 +92,25 @@ TEST(
 )
 {
     EXPECT_THROW(const my::ModelLoader loader("invalid_model_path.tflite"), std::runtime_error);
+}
+
+TEST(
+    ModelLoaderConstructor, ThrowsWhenTheModelIsIncomplete
+)
+{
+    const std::filesystem::path model(MODEL_LOADER_TEST_MODEL_PATH);
+    const ModelFolder folder(model.parent_path());
+    const auto name = model.filename().string();
+    folder.cutInHalf(name);
+
+    EXPECT_THROW(const my::ModelLoader loader(folder.path() + "/" + name), std::runtime_error);
+}
+
+TEST(
+    ModelLoaderConstructor, ThrowsWhenTheFileIsNotAModel
+)
+{
+    EXPECT_THROW(const my::ModelLoader loader(__FILE__), std::runtime_error);
 }
 
 TEST_F(
@@ -279,7 +302,7 @@ TEST_F(
     TestModelLoader, ThrowsWhenLoadingImageWithUnsupportedType
 )
 {
-    cv::Mat const image(128, 128, CV_8UC1);
+    cv::Mat const image(128, 128, CV_8UC2);
 
     EXPECT_THROW(loader_->loadImageToInput(image), std::invalid_argument);
 }
@@ -371,4 +394,22 @@ TEST_F(
     }
 
     EXPECT_EQ(threaded.loadOutput(), loader_->loadOutput());
+}
+
+TEST_F(
+    TestModelLoader, ReadsAGreyImageLikeItsColorCopy
+)
+{
+    cv::Mat grey(128, 128, CV_8UC1);
+    cv::randu(grey, 0, 255);
+    cv::Mat color;
+    cv::cvtColor(grey, color, cv::COLOR_GRAY2BGR);
+
+    loader_->loadImageToInput(color);
+    loader_->runInference();
+    auto const expected = loader_->loadOutput();
+    loader_->loadImageToInput(grey);
+    loader_->runInference();
+
+    EXPECT_EQ(loader_->loadOutput(), expected);
 }

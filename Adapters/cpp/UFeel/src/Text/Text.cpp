@@ -152,6 +152,18 @@ auto emotions(
     return join(lines, "\n");
 }
 
+auto affect(
+    const EmotionResult& result
+) -> std::string
+{
+    if (!result.affect)
+    {
+        return "Valence and arousal unavailable";
+    }
+    return "Valence: " + fixed(result.affect->valence, 2) +
+           "\nArousal: " + fixed(result.affect->arousal, 2);
+}
+
 auto dominantEmotion(
     const EmotionResult& result
 ) -> std::string
@@ -274,6 +286,8 @@ auto heartRate(
         return "Request failed";
     case HeartRateStatus::NoData:
         return "No data";
+    case HeartRateStatus::WrongPairingCode:
+        return "Wrong pairing code";
     case HeartRateStatus::UnsupportedFeature:
         return "Heart rate is not built in";
     case HeartRateStatus::InternalError:
@@ -507,7 +521,7 @@ auto eyeTrackingCalibrationFailure(
 
     lines.push_back(
         "Horizontal span: " + fixed(diagnostics.horizontalSpan, 3) +
-        "; vertical span: " + fixed(diagnostics.verticalSpan, 3)
+        ", vertical span: " + fixed(diagnostics.verticalSpan, 3)
     );
 
     if (diagnostics.crossValidationTargetsEvaluated > 0)

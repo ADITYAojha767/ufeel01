@@ -11,7 +11,8 @@ namespace UFeel
 
         internal static string DefaultPath(string fileName)
         {
-            string directory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string directory = Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
             if (string.IsNullOrWhiteSpace(directory))
                 throw new InvalidOperationException("Cannot determine the per-user application data directory.");
 
@@ -26,11 +27,20 @@ namespace UFeel
             return Path.GetFullPath(path);
         }
 
-        internal static void CreateDirectoryFor(string path)
+        internal static bool CreateDirectoryFor(string path)
         {
-            string? directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-                Directory.CreateDirectory(directory);
+            try
+            {
+                string? directory = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(directory))
+                    Directory.CreateDirectory(directory);
+
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
         }
 
         internal static bool HasFiles(string path)

@@ -204,10 +204,7 @@ DataProcessor::DataProcessor(
     static_cast<void>(speechModelPath);
 #endif
 #if UFEEL_ENABLE_HEART_RATE
-    heartRateSensorDetector_ =
-        devices.heartRateSources.empty()
-            ? std::make_unique<HeartRateSensorDetector>()
-            : std::make_unique<HeartRateSensorDetector>(std::move(devices.heartRateSources));
+    heartRateSources_ = std::move(devices.heartRateSources);
 #endif
 
     if (devices.frameReader)
@@ -909,7 +906,14 @@ auto DataProcessor::loadPeople(
 ) -> bool
 {
 #if UFEEL_ENABLE_FACE_RECOGNITION
-    return faceRecognitionDetector_->loadPeople(path);
+    if (!faceRecognitionDetector_->loadPeople(path))
+    {
+        return false;
+    }
+    faceRecognition_ = {};
+    followFace(std::nullopt);
+    followedAt_.reset();
+    return true;
 #else
     return false;
 #endif
@@ -925,6 +929,7 @@ auto DataProcessor::updateSpeechToText() -> DataProcessorStatus
         return DataProcessorStatus::UnsupportedFeature;
     }
 
+    speechToTextDetector_->recoverCapture();
     const auto text = speechToTextDetector_->process();
     SpeechToTextStatus status = SpeechToTextStatus::Valid;
     if (!speechToTextEnabled_)
@@ -1215,6 +1220,14 @@ auto DataProcessor::updateHeartRate() -> DataProcessorStatus
 #if !UFEEL_ENABLE_HEART_RATE
     return DataProcessorStatus::UnsupportedFeature;
 #else
+    if (!heartRateSensorDetector_)
+    {
+        heartRateSensorDetector_ =
+            heartRateSources_.empty()
+                ? std::make_unique<HeartRateSensorDetector>()
+                : std::make_unique<HeartRateSensorDetector>(std::move(heartRateSources_));
+        heartRateSensorDetector_->setPairingCode(heartRatePairingCode_);
+    }
     heartRate_ = heartRateSensorDetector_->process();
     return DataProcessorStatus::Ok;
 #endif
@@ -1230,7 +1243,7 @@ auto DataProcessor::getHeartRateVariability() const -> std::optional<double>
 #if !UFEEL_ENABLE_HEART_RATE
     return std::nullopt;
 #else
-    return heartRateSensorDetector_->variability();
+    return heartRateSensorDetector_ ? heartRateSensorDetector_->variability() : std::nullopt;
 #endif
 }
 
@@ -1247,7 +1260,11 @@ auto DataProcessor::setHeartRatePairingCode(
         return DataProcessorStatus::InvalidArgument;
     }
 
-    heartRateSensorDetector_->setPairingCode(code);
+    heartRatePairingCode_ = code;
+    if (heartRateSensorDetector_)
+    {
+        heartRateSensorDetector_->setPairingCode(code);
+    }
     return DataProcessorStatus::Ok;
 #endif
 }

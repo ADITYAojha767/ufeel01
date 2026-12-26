@@ -34,6 +34,8 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -73,6 +75,34 @@ auto createProcessor(
 {
     return {DATA_PROCESSOR_MODEL_DIR_PATH, "fake-model", std::move(devices)};
 }
+
+class PairedHeartRateSource final : public HeartRateSource
+{
+public:
+
+    explicit PairedHeartRateSource(
+        std::string& code
+    )
+        : code_(code)
+    {
+    }
+
+    [[nodiscard]] auto read() const -> HeartRateResult override
+    {
+        return kHeartRate;
+    }
+
+    void setPairingCode(
+        std::string_view code
+    ) override
+    {
+        code_ = code;
+    }
+
+private:
+
+    std::string& code_;
+};
 
 class CountingCamera final : public CameraDevice
 {
@@ -638,9 +668,32 @@ TEST(
     auto devices = makeDevices();
     devices.heartRateSources.clear();
     devices.heartRateSources.push_back(std::make_unique<HeartRateSourceFake>(kHeartRate, 31.5));
-    const auto processor = createProcessor(std::move(devices));
+    auto processor = createProcessor(std::move(devices));
+    EXPECT_FALSE(processor.getHeartRateVariability().has_value());
+
+    EXPECT_EQ(processor.updateHeartRate(), DataProcessorStatus::Ok);
 
     EXPECT_EQ(processor.getHeartRateVariability(), 31.5);
+}
+
+TEST(
+    DataProcessorTest, AppliesThePairingCodeGivenBeforeTheFirstReading
+)
+{
+    std::string received;
+    auto devices = makeDevices();
+    devices.heartRateSources.clear();
+    devices.heartRateSources.push_back(std::make_unique<PairedHeartRateSource>(received));
+    auto processor = createProcessor(std::move(devices));
+
+    EXPECT_EQ(processor.setHeartRatePairingCode("4821"), DataProcessorStatus::Ok);
+    EXPECT_TRUE(received.empty());
+
+    EXPECT_EQ(processor.updateHeartRate(), DataProcessorStatus::Ok);
+    EXPECT_EQ(received, "4821");
+
+    EXPECT_EQ(processor.setHeartRatePairingCode("1234"), DataProcessorStatus::Ok);
+    EXPECT_EQ(received, "1234");
 }
 
 TEST(
@@ -682,6 +735,43 @@ TEST(
     EXPECT_FALSE(processor.forgetPerson(1));
     EXPECT_FALSE(processor.loadPeople("missing-people.txt"));
     EXPECT_NO_THROW(processor.forgetEveryone());
+}
+
+TEST(
+    DataProcessorTest, LoadingPeopleForgetsWhoWasRecognized
+)
+{
+    auto processor = createProcessor();
+    const cv::Mat astronaut = cv::imread(RESOURCES_DIR_PATH "/astronaut.png");
+    ASSERT_FALSE(astronaut.empty());
+    const auto path = std::filesystem::temp_directory_path() / "ufeel-data-processor-people.txt";
+    ASSERT_TRUE(processor.savePeople(path.string()));
+    ASSERT_EQ(processor.updateFaceRecognitionFromFrame(astronaut), DataProcessorStatus::Ok);
+    ASSERT_EQ(processor.getFaceRecognition().status, FaceRecognitionStatus::Unknown);
+
+    EXPECT_TRUE(processor.loadPeople(path.string()));
+    std::filesystem::remove(path);
+
+    EXPECT_EQ(processor.getFaceRecognition().status, FaceRecognitionStatus::FaceUnavailable);
+}
+
+TEST(
+    DataProcessorTest, UpdatesEveryImageFeatureFromAGreyFrame
+)
+{
+    auto processor = createProcessor();
+    const cv::Mat grey = cv::imread(RESOURCES_DIR_PATH "/astronaut.png", cv::IMREAD_GRAYSCALE);
+    ASSERT_FALSE(grey.empty());
+
+    EXPECT_EQ(
+        processor.updateFromFrame(
+            Emotions | EyeTracking | FaceRecognition | HandTracking | BodyTracking, grey
+        ),
+        DataProcessorStatus::Ok
+    );
+
+    EXPECT_EQ(processor.getHandTracking().status, HandTrackingStatus::HandUnavailable);
+    EXPECT_EQ(processor.getBodyTracking().status, BodyTrackingStatus::Valid);
 }
 
 TEST(

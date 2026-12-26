@@ -173,6 +173,7 @@ constexpr auto isKnown(
     case HeartRateStatus::RequestFailed:
     case HeartRateStatus::Valid:
     case HeartRateStatus::NoData:
+    case HeartRateStatus::WrongPairingCode:
         return true;
     }
     return false;
@@ -207,6 +208,20 @@ constexpr auto isKnown(
     case BodyTrackingStatus::FrameUnavailable:
     case BodyTrackingStatus::BodyUnavailable:
     case BodyTrackingStatus::Valid:
+        return true;
+    }
+    return false;
+}
+
+constexpr auto isKnown(
+    AffectSource source
+) -> bool
+{
+    switch (source)
+    {
+    case AffectSource::None:
+    case AffectSource::Emotions:
+    case AffectSource::Model:
         return true;
     }
     return false;
@@ -308,9 +323,9 @@ constexpr auto isKnown(
 }
 
 template <typename Enum>
-auto toKnown(
-    std::int32_t value, std::string_view operation, std::string_view field
-) -> Enum
+auto knownValue(
+    std::int32_t value
+) -> std::optional<Enum>
 {
     if (std::in_range<std::underlying_type_t<Enum>>(value))
     {
@@ -319,6 +334,26 @@ auto toKnown(
         {
             return candidate;
         }
+    }
+    return std::nullopt;
+}
+
+template <typename Enum>
+auto knownOr(
+    std::int32_t value, Enum fallback
+) -> Enum
+{
+    return knownValue<Enum>(value).value_or(fallback);
+}
+
+template <typename Enum>
+auto toKnown(
+    std::int32_t value, std::string_view operation, std::string_view field
+) -> Enum
+{
+    if (const auto known = knownValue<Enum>(value))
+    {
+        return *known;
     }
 
     throw malformed(
@@ -676,6 +711,15 @@ auto Processor::emotions() -> EmotionResult
             .height = result->face.height,
         };
     }
+    const auto source = toKnown<AffectSource>(result->affect.source, operation, "affect source");
+    if (source != AffectSource::None)
+    {
+        emotions.affect = Affect{
+            .valence = result->affect.valence,
+            .arousal = result->affect.arousal,
+            .source = source,
+        };
+    }
     return emotions;
 }
 
@@ -711,15 +755,17 @@ auto Processor::speechToText() -> SpeechToTextResult
     const auto result =
         createNativeResult<ufeel_create_speech_to_text_result, ufeel_free_speech_to_text_result>();
     require(ufeel_get_speech_to_text_result(handle(), result.get()), operation, Status::NoSpeech);
+    const auto status = toKnown<SpeechToTextStatus>(result->status, operation, "speech status");
+    if (status == SpeechToTextStatus::UnsupportedFeature)
+    {
+        return {.status = status, .text = {}};
+    }
     if (result->speech == nullptr)
     {
         throw malformed(operation, "no text buffer");
     }
 
-    return {
-        .status = toKnown<SpeechToTextStatus>(result->status, operation, "speech status"),
-        .text = result->speech,
-    };
+    return {.status = status, .text = result->speech};
 }
 
 auto Processor::heartRate() -> HeartRateResult
@@ -729,6 +775,12 @@ auto Processor::heartRate() -> HeartRateResult
     UFeelHeartRateResult native{};
     require(ufeel_get_heart_rate_result(handle(), &native), operation, Status::NoHeartRate);
 
+    const auto status = toKnown<HeartRateStatus>(native.status, operation, "heart-rate status");
+    if (status == HeartRateStatus::UnsupportedFeature)
+    {
+        return {.status = status, .bpm = 0, .variabilityMilliseconds = std::nullopt};
+    }
+
     float rmssd = 0.0F;
     const Status variability = checkStatus(
         ufeel_get_heart_rate_variability(handle(), &rmssd), "retrieve the heart-rate variability"
@@ -736,7 +788,7 @@ auto Processor::heartRate() -> HeartRateResult
     throwUnless(variability, "retrieve the heart-rate variability", Status::NoHeartRate);
 
     return {
-        .status = toKnown<HeartRateStatus>(native.status, operation, "heart-rate status"),
+        .status = status,
         .bpm = native.bpm,
         .variabilityMilliseconds =
             variability == Status::Ok ? std::optional<float>(rmssd) : std::nullopt,
@@ -777,13 +829,13 @@ auto Processor::handTracking() -> HandTrackingResult
             .pointerY = source.pointerY,
             .velocityX = source.velocityX,
             .velocityY = source.velocityY,
-            .gesture = toKnown<HandGesture>(source.gesture, operation, "hand gesture"),
+            .gesture = knownOr(source.gesture, HandGesture::None),
             .gestureScore = source.gestureScore,
             .extendedFingers = static_cast<HandFingers>(source.extendedFingers & 0x1F),
             .pinchStrength = source.pinchStrength,
             .pinching = source.isPinching != 0,
             .pinchCount = source.pinchCount,
-            .lastSwipe = toKnown<HandSwipe>(source.lastSwipe, operation, "hand swipe"),
+            .lastSwipe = knownOr(source.lastSwipe, HandSwipe::None),
             .swipeCount = source.swipeCount,
             .feedback = static_cast<HandFeedback>(source.feedback & 0x3F),
             .trackedSeconds = source.trackedSeconds,

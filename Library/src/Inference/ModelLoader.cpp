@@ -241,7 +241,9 @@ void my::ModelLoader::loadModel(
     const char* modelPath
 )
 {
-    model_ = tflite::FlatBufferModel::BuildFromFile(narrowPath(pathFromUtf8(modelPath)).c_str());
+    model_ = tflite::FlatBufferModel::VerifyAndBuildFromFile(
+        narrowPath(pathFromUtf8(modelPath)).c_str()
+    );
     if (model_ == nullptr)
     {
         throw std::runtime_error(std::string("Failed to load TensorFlow Lite model: ") + modelPath);
@@ -423,7 +425,11 @@ auto my::ModelLoader::convertToRGB(
 
     cv::Mat output;
 
-    if (input.type() == CV_8UC3)
+    if (input.type() == CV_8UC1)
+    {
+        cv::cvtColor(input, output, cv::COLOR_GRAY2RGB);
+    }
+    else if (input.type() == CV_8UC3)
     {
         cv::cvtColor(input, output, cv::COLOR_BGR2RGB);
     }
@@ -433,7 +439,7 @@ auto my::ModelLoader::convertToRGB(
     }
     else
     {
-        throw std::invalid_argument("Image must have type CV_8UC3 or CV_8UC4.");
+        throw std::invalid_argument("Image must have type CV_8UC1, CV_8UC3 or CV_8UC4.");
     }
 
     return output;

@@ -9,22 +9,28 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <thread>
 
 namespace
 {
 
 constexpr double kFallbackFramesPerSecond = 30.0;
+constexpr double kMinimumFramesPerSecond = 1.0;
 constexpr std::chrono::seconds kMaximumDelay{1};
 
 auto open(
     cv::VideoCapture& capture, const std::string& utf8Path
 ) -> bool
 {
-    const std::string path = narrowPath(pathFromUtf8(utf8Path));
-    if (utf8Path.contains('%') || cv::haveImageReader(path))
+    const auto file = pathFromUtf8(utf8Path);
+    const std::string path = narrowPath(file);
+    std::error_code error;
+    const bool isPattern = utf8Path.contains('%') && !std::filesystem::is_regular_file(file, error);
+    if (isPattern || cv::haveImageReader(path))
     {
         return capture.open(path, cv::CAP_IMAGES);
     }
@@ -58,15 +64,19 @@ VideoFileReader::VideoFileReader(
         );
     }
 
+    bool const isImageSequence =
+        static_cast<int>(capture_.get(cv::CAP_PROP_BACKEND)) == cv::CAP_IMAGES;
     double framesPerSecond = capture_.get(cv::CAP_PROP_FPS);
-    if (!std::isfinite(framesPerSecond) || framesPerSecond <= 0.0)
+    // ! opencv reports 1 frame per second for every image sequence
+    if (isImageSequence || !std::isfinite(framesPerSecond) ||
+        framesPerSecond < kMinimumFramesPerSecond)
     {
         framesPerSecond = kFallbackFramesPerSecond;
     }
     period_ = std::chrono::duration_cast<Clock::duration>(
         std::chrono::duration<double>(1.0 / framesPerSecond)
     );
-    if (static_cast<int>(capture_.get(cv::CAP_PROP_BACKEND)) == cv::CAP_IMAGES)
+    if (isImageSequence)
     {
         imageCount_ = static_cast<std::int64_t>(capture_.get(cv::CAP_PROP_FRAME_COUNT));
     }

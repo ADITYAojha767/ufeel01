@@ -729,6 +729,24 @@ TEST(
 }
 
 TEST(
+    ProcessorTest, ReadsTheAffectAndItsSource
+)
+{
+    auto [backend, processor] = makeFakeProcessor();
+    EXPECT_FALSE(processor.emotions().affect.has_value());
+
+    backend->emotions.affect =
+        Affect{.valence = -0.2F, .arousal = 0.8F, .source = AffectSource::Emotions};
+    EXPECT_EQ(
+        processor.emotions().affect,
+        (ufeel::Affect{.valence = -0.2F, .arousal = 0.8F, .source = ufeel::AffectSource::Emotions})
+    );
+
+    backend->emotions.affect->source = AffectSource::Model;
+    EXPECT_EQ(processor.emotions().affect.value().source, ufeel::AffectSource::Model);
+}
+
+TEST(
     ProcessorTest, ReportsTheSupportedFeatures
 )
 {
@@ -812,6 +830,18 @@ TEST(
 }
 
 TEST(
+    ProcessorTest, ReadsSpeechAndHeartRateThatAreNotBuilt
+)
+{
+    auto [backend, processor] = makeFakeProcessor();
+    backend->unsupportedFeatures = Speech | HeartRate;
+
+    EXPECT_EQ(processor.speechToText().status, ufeel::SpeechToTextStatus::UnsupportedFeature);
+    EXPECT_TRUE(processor.speechToText().text.empty());
+    EXPECT_EQ(processor.heartRate().status, ufeel::HeartRateStatus::UnsupportedFeature);
+}
+
+TEST(
     ProcessorTest, MapsEveryLibraryHeartRateStatus
 )
 {
@@ -822,6 +852,7 @@ TEST(
         {::HeartRateStatus::RequestFailed, ufeel::HeartRateStatus::RequestFailed},
         {::HeartRateStatus::Valid, ufeel::HeartRateStatus::Valid},
         {::HeartRateStatus::NoData, ufeel::HeartRateStatus::NoData},
+        {::HeartRateStatus::WrongPairingCode, ufeel::HeartRateStatus::WrongPairingCode},
         {static_cast<::HeartRateStatus>(200), ufeel::HeartRateStatus::InternalError},
     };
 
@@ -830,4 +861,22 @@ TEST(
         backend->heartRate.status = library;
         EXPECT_EQ(processor.heartRate().status, adapter);
     }
+}
+
+TEST(
+    ProcessorTest, ReadsAGestureOfALaterVersionAsNone
+)
+{
+    auto [backend, processor] = makeFakeProcessor();
+    Hand hand;
+    hand.id = 1;
+    hand.gesture = static_cast<HandGesture>(200);
+    hand.lastSwipe = static_cast<HandSwipe>(200);
+    backend->handTracking = {.status = HandTrackingStatus::Valid, .hands = {hand}};
+
+    const auto result = processor.handTracking();
+
+    ASSERT_EQ(result.hands.size(), 1U);
+    EXPECT_EQ(result.hands.front().gesture, ufeel::HandGesture::None);
+    EXPECT_EQ(result.hands.front().lastSwipe, ufeel::HandSwipe::None);
 }

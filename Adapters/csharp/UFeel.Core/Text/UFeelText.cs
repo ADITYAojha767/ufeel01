@@ -34,6 +34,19 @@ namespace UFeel
                     .Select(pair => string.Format(CultureInfo.InvariantCulture, "{0}: {1:F3}", pair.Key, pair.Value)));
         }
 
+        public static string Affect(EmotionResult result)
+        {
+            if (result.Affect is not Affect affect)
+                return "Valence and arousal unavailable";
+
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "Valence: {0:F2}{2}Arousal: {1:F2}",
+                affect.Valence,
+                affect.Arousal,
+                Environment.NewLine);
+        }
+
         public static string DominantEmotion(EmotionResult result)
         {
             return result.Dominant is EmotionType dominant ? dominant.ToString() : "None";
@@ -135,6 +148,7 @@ namespace UFeel
                 HeartRateStatus.JsonParseOutOfRange => "JSON parse - out of range",
                 HeartRateStatus.RequestFailed => "Request failed",
                 HeartRateStatus.NoData => "No data",
+                HeartRateStatus.WrongPairingCode => "Wrong pairing code",
                 HeartRateStatus.UnsupportedFeature => "Heart rate is not built in",
                 _ => "Heart rate unavailable",
             };
@@ -275,7 +289,7 @@ namespace UFeel
 
             lines.Add(string.Format(
                 CultureInfo.InvariantCulture,
-                "Horizontal span: {0:F3}; vertical span: {1:F3}",
+                "Horizontal span: {0:F3}, vertical span: {1:F3}",
                 diagnostics.HorizontalSpan,
                 diagnostics.VerticalSpan));
 

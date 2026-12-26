@@ -161,6 +161,24 @@ typedef enum
     UFEEL_EMOTIONS_STATUS_NO_EMOTION = 8
 } UFeelEmotionsStatus;
 
+/** Where the valence and arousal come from. EMOTIONS derives them from `scores`, so they add no
+ * information to them. MODEL reads them from the face, with a model that outputs them. */
+typedef enum
+{
+    UFEEL_AFFECT_SOURCE_NONE = 0,
+    UFEEL_AFFECT_SOURCE_EMOTIONS = 1,
+    UFEEL_AFFECT_SOURCE_MODEL = 2
+} UFeelAffectSource;
+
+/** How pleasant (valence) and how activated (arousal) the face looks, smoothed, from -1 to 1 with 0
+ * as the neutral midpoint. Only valid when `source`, a UFeelAffectSource value, is not NONE. */
+typedef struct
+{
+    int32_t source;
+    float valence;
+    float arousal;
+} UFeelAffect;
+
 /** `status` is a UFeelEmotionsStatus value. `emotions` holds the smoothed emotions that passed
  * their threshold. `scores` holds every class's probability for the processed frame, after the
  * personal calibration when one is active. `face` is set when `hasFace` is non-zero. */
@@ -173,6 +191,7 @@ typedef struct
     UFeelPair* scores;
     int32_t hasFace;
     UFeelRect face;
+    UFeelAffect affect;
 } UFeelEmotionsResult;
 
 /** One target per acted emotion. */
@@ -380,7 +399,8 @@ typedef enum
     UFEEL_HEARTRATE_STATUS_NO_DATA = 8,
     UFEEL_HEARTRATE_STATUS_REQUEST_FAILED = 9,
     UFEEL_HEARTRATE_STATUS_JSON_PARSE_ERROR = 10,
-    UFEEL_HEARTRATE_STATUS_JSON_PARSE_OUT_OF_RANGE = 11
+    UFEEL_HEARTRATE_STATUS_JSON_PARSE_OUT_OF_RANGE = 11,
+    UFEEL_HEARTRATE_STATUS_WRONG_PAIRING_CODE = 12
 } UFeelHeartRateStatus;
 
 typedef struct
@@ -920,7 +940,7 @@ UFEEL_API void ufeel_free_microphones_result(UFeelMicrophonesResult* microphones
 UFEEL_API int32_t ufeel_update_heart_rate(UFeelProcessor* processor);
 
 /** Accepts watch heart-rate packets only when they carry this code, and only from the first watch
- * that sends it until it is silent for 10 seconds. NULL or "" accepts every packet. Returns
+ * that sends it until it is silent for 12 seconds. NULL or "" accepts every packet. Returns
  * UFEEL_STATUS_INVALID_ARGUMENT for a code longer than 16 bytes or holding ':'. */
 UFEEL_API int32_t
 ufeel_set_heart_rate_pairing_code(UFeelProcessor* processor, const char* utf8Code);
@@ -1013,7 +1033,8 @@ UFEEL_API int32_t ufeel_begin_remembering_face(UFeelProcessor* processor);
 UFEEL_API int32_t ufeel_cancel_remembering_face(UFeelProcessor* processor);
 
 /** Copies the ids of the remembered people, up to capacity, and sets count to their total number.
- * ids can be NULL when capacity is 0. The id of a forgotten person is not used again. */
+ * ids can be NULL when capacity is 0. The id of a forgotten person is not used again while
+ * other people are remembered. */
 UFEEL_API int32_t
 ufeel_get_people(UFeelProcessor* processor, uint32_t* ids, int32_t capacity, int32_t* count);
 

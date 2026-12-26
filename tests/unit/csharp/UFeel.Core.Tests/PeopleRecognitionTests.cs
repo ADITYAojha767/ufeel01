@@ -105,6 +105,23 @@ public sealed class PeopleRecognitionTests : IDisposable
     }
 
     [Fact]
+    public async Task ANewPersonTakesNothingFromAnUnreadablePeopleFile()
+    {
+        const uint firstId = 1;
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(store.Path, "damaged");
+        Assert.True(store.SetName(firstId, "Zoé"));
+        await File.WriteAllTextAsync(store.EmotionProfile(firstId).Path, "calibration");
+
+        using UFeelSession session = NewSession(out PeopleRecognition people);
+        people.SetEnabled(true);
+
+        Assert.Equal(firstId, await people.RememberAsync().WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.Null(store.Name(firstId));
+        Assert.False(File.Exists(store.EmotionProfile(firstId).Path));
+    }
+
+    [Fact]
     public async Task CancellingRemembersNobody()
     {
         using UFeelSession session = NewSession(out PeopleRecognition people);
@@ -163,5 +180,49 @@ public sealed class PeopleRecognitionTests : IDisposable
         people.Load(processor);
         session.Start();
         return session;
+    }
+
+    [Fact]
+    public async Task AFaceWhoseOldFilesCannotBeRemovedIsNotSaved()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+            return;
+
+        DirectoryInfo old = Directory.CreateDirectory(Path.Combine(directory, "People", "1"));
+        await File.WriteAllTextAsync(Path.Combine(old.FullName, "name.txt"), "Old owner");
+        File.SetUnixFileMode(old.FullName, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            using UFeelSession session = NewSession(out PeopleRecognition people);
+            people.SetEnabled(true);
+
+            await Assert.ThrowsAsync<IOException>(() => people.RememberAsync().WaitAsync(TimeSpan.FromSeconds(20)));
+
+            Assert.False(File.Exists(store.Path));
+        }
+        finally
+        {
+            File.SetUnixFileMode(old.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
+    public async Task AFaceThatCannotBeSavedIsForgotten()
+    {
+        await File.WriteAllTextAsync(directory, "a file where the folder belongs");
+        try
+        {
+            using UFeelSession session = NewSession(out PeopleRecognition people);
+            people.SetEnabled(true);
+
+            await Assert.ThrowsAsync<IOException>(() => people.RememberAsync().WaitAsync(TimeSpan.FromSeconds(20)));
+
+            Assert.Empty(people.People);
+            Assert.Empty(await session.ExecuteAsync(processor => processor.GetPeople()));
+        }
+        finally
+        {
+            File.Delete(directory);
+        }
     }
 }

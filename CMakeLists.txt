@@ -92,7 +92,7 @@ set(JSON_DIR "${THIRDPARTY_DIR}/json")
 set(CMAKE_BUILD_RPATH "${UFEEL_DEPS_PREFIX}/lib")
 
 set(UFEEL_REQUIRED_DIRS "${MODELS_DIR}")
-if(UFEEL_ENABLE_EMOTIONS OR UFEEL_ENABLE_EYE_TRACKING)
+if(UFEEL_ENABLE_EMOTIONS OR UFEEL_ENABLE_SPEECH_TO_TEXT OR UFEEL_ENABLE_HEART_RATE)
     list(APPEND UFEEL_REQUIRED_DIRS "${JSON_DIR}")
 endif()
 if(UFEEL_ENABLE_SPEECH_TO_TEXT)
@@ -214,6 +214,7 @@ if(UFEEL_ENABLE_EMOTIONS)
     add_library(ufeel_feature_emotions STATIC
         ${LIBRARY_DIR}/src/Emotions/EmotionCalibrationModel.cpp
         ${LIBRARY_DIR}/src/Emotions/EmotionModelSpec.cpp
+        ${LIBRARY_DIR}/src/Emotions/Inference/AffectTracker.cpp
         ${LIBRARY_DIR}/src/Emotions/Inference/EmotionTracker.cpp
         ${LIBRARY_DIR}/src/Emotions/Inference/FaceCrop.cpp
         ${LIBRARY_DIR}/src/Emotions/Inference/InferencePipeline.cpp
@@ -236,6 +237,7 @@ if(UFEEL_ENABLE_EYE_TRACKING)
         ${LIBRARY_DIR}/src/EyeTracking/IrisDetection/FaceDetection.cpp
         ${LIBRARY_DIR}/src/EyeTracking/IrisDetection/FaceLandmark.cpp
         ${LIBRARY_DIR}/src/EyeTracking/IrisDetection/IrisLandmark.cpp
+        ${LIBRARY_DIR}/src/EyeTracking/EyeAnatomy.cpp
         ${LIBRARY_DIR}/src/EyeTracking/EyeBlinkTracker.cpp
         ${LIBRARY_DIR}/src/EyeTracking/EyeGazeDirection.cpp
         ${LIBRARY_DIR}/src/EyeTracking/EyeTrackingCalibrationModel.cpp
@@ -576,7 +578,7 @@ endif()
 
 install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION .)
 install(DIRECTORY "${OPENCV_DIR}/share/licenses/opencv4/" DESTINATION licenses/opencv4)
-if(UFEEL_ENABLE_EMOTIONS OR UFEEL_ENABLE_HEART_RATE)
+if(UFEEL_ENABLE_EMOTIONS OR UFEEL_ENABLE_SPEECH_TO_TEXT OR UFEEL_ENABLE_HEART_RATE)
     install(DIRECTORY "${JSON_DIR}/share/licenses/" DESTINATION licenses)
 endif()
 if(TFLITE_FEATURE_TARGETS)
@@ -605,6 +607,10 @@ option(UFEEL_BUILD_TOOLS "Build the developer tools" ON)
 if(UFEEL_BUILD_TOOLS AND UFEEL_ENABLE_SPEECH_TO_TEXT)
     add_executable(ufeel_speech_eval Tools/speech-eval/main.cpp)
     target_link_libraries(ufeel_speech_eval PRIVATE ufeel_feature_speech_to_text)
+endif()
+
+if(UFEEL_BUILD_TOOLS AND UFEEL_ENABLE_EYE_TRACKING)
+    add_subdirectory(Tools/gaze-eval)
 endif()
 
 option(UFEEL_BUILD_TESTS "Build unit tests" ON)
