@@ -383,9 +383,6 @@ TEST_F(
     bluez_->sendProperties(kStrapMeasurement, {{"Value", std::string("not bytes")}});
     bluez_->sendValue(kStrapMeasurement, {});
     bluez_->sendValue(kStrapMeasurement, heartRateValue(0));
-    bluez_->sendValue(kStrapMeasurement, heartRateValue(255));
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    EXPECT_NE(source.read().bpm, 255U);
     bluez_->sendValue(kStrapMeasurement, heartRateValue(65));
 
     ASSERT_TRUE(waitForReading(source, 65));

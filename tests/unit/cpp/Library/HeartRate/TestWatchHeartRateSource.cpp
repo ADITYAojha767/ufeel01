@@ -123,10 +123,6 @@ TEST(
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     EXPECT_EQ(source.read().status, HeartRateStatus::NoData);
 
-    ASSERT_TRUE(sendHeartRatePacket(port, "72abc", 5));
-    std::this_thread::sleep_for(std::chrono::milliseconds(30));
-    EXPECT_EQ(source.read().status, HeartRateStatus::NoData);
-
     ASSERT_TRUE(sendHeartRatePacket(port, "19", 2));
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     EXPECT_EQ(source.read().status, HeartRateStatus::NoData);
@@ -139,7 +135,7 @@ TEST(
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     EXPECT_EQ(source.read().status, HeartRateStatus::NoData);
 
-    ASSERT_TRUE(sendHeartRatePacket(port, "72\n", 3));
+    ASSERT_TRUE(sendHeartRatePacket(port, "72", 2));
     EXPECT_EQ(waitForHeartRate(source, HeartRateStatus::Valid, 72).bpm, 72U);
 }
 

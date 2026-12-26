@@ -39,7 +39,6 @@
 - **Eye tracking**: without a calibration, a look held to the side drifts back to the center later.
 - **Eye tracking**: a drift correction or a new head weight applies at once, even on a still picture.
 - **Calibrations**: profiles load whatever number format the host application uses.
-- **Heart rate**: a sensor value outside 20 to 250 bpm counts as no data.
 - **Heart rate**: a Bluetooth sensor connects again after the system bus of the computer restarted.
 - **Heart rate**: a message from another program on the system bus can no longer crash the game or send a false reading.
 - **Heart rate**: the watch app works once UDP port 9999 is free, without restarting the game.

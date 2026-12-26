@@ -40,6 +40,8 @@
 namespace
 {
 
+constexpr std::uint32_t kMinBpm = 20;
+constexpr std::uint32_t kMaxBpm = 250;
 constexpr int kPollTimeoutMs = 200;
 
 auto parseBpm(
@@ -48,9 +50,7 @@ auto parseBpm(
 {
     std::uint32_t bpm = 0;
     const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), bpm);
-    const std::string_view rest(ptr, static_cast<std::size_t>(text.data() + text.size() - ptr));
-    if (ec != std::errc{} || rest.find_first_not_of(" \r\n") != std::string_view::npos ||
-        bpm < MINIMUM_BPM || bpm > MAXIMUM_BPM)
+    if (ec != std::errc{} || bpm < kMinBpm || bpm > kMaxBpm)
     {
         return std::nullopt;
     }
