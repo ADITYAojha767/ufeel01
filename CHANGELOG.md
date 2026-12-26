@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-27
+
 ### Breaking
 
 - **Calibrations**: eye tracking and emotion profiles of older versions no longer load, so players calibrate both again.
@@ -187,7 +189,8 @@ Versions 2.1.0 and 2.2.0 were never published. Their changes are in this one.
 
 First version, with emotions, eye tracking, speech to text and heart rate through a C API.
 
-[Unreleased]: https://github.com/UFeel-dev/ufeel/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/UFeel-dev/ufeel/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/UFeel-dev/ufeel/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/UFeel-dev/ufeel/compare/v2.0.0...v2.3.0
 [2.0.0]: https://github.com/UFeel-dev/ufeel/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/UFeel-dev/ufeel/compare/v1.1.0...v1.2.0
