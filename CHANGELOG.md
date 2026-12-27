@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Heart rate**: a watch packet with characters after the number, such as `72.5x`, is ignored instead of being read as 72.
+
 ### Internal
 
 - **Dependencies**: newer PortAudio.
