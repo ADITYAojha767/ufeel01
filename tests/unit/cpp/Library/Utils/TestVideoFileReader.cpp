@@ -1,3 +1,5 @@
+#include "Adapters/cpp/TestSupport/TemporaryDirectory.hpp"
+#include "Utils/Utf8Path.hpp"
 #include "Utils/VideoFileReader.hpp"
 #include "opencv2/core/hal/interface.h"
 #include "opencv2/core/mat.hpp"
@@ -12,6 +14,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <ios>
+#include <stdexcept>
 #include <string>
 
 namespace
@@ -61,6 +64,38 @@ void makeFramesLastForYears(
 }
 
 } // namespace
+
+TEST(
+    VideoFileReaderTest, MissingVideoReportsTheFailureWithoutOpenCvWarnings
+)
+{
+    const TemporaryDirectory directory;
+    const auto path = utf8FromPath(directory.path() / "missing.avi");
+    const auto percent = utf8FromPath(directory.path() / "50%" / "missing.avi");
+    const auto sequence = utf8FromPath(directory.path() / "missing_%03d.png");
+
+    testing::internal::CaptureStderr();
+    EXPECT_THROW(VideoFileReader(path, false), std::runtime_error);
+    EXPECT_THROW(VideoFileReader(percent, false), std::runtime_error);
+    EXPECT_THROW(VideoFileReader(sequence, false), std::runtime_error);
+    const auto errors = testing::internal::GetCapturedStderr();
+
+    EXPECT_TRUE(errors.empty()) << errors;
+}
+
+TEST(
+    VideoFileReaderTest, OpensASequenceStartingAtOne
+)
+{
+    const TemporaryDirectory directory;
+    const auto first = narrowPath(directory.path() / "frame_1.png");
+    ASSERT_TRUE(cv::imwrite(first, cv::Mat(4, 4, CV_8UC3, cv::Scalar::all(255))));
+
+    VideoFileReader reader(utf8FromPath(directory.path() / "frame_%d.png"), false);
+
+    EXPECT_EQ(readPixel(reader), 255);
+    EXPECT_EQ(readPixel(reader), -1);
+}
 
 TEST(
     VideoFileReaderTest, LoopsBackToTheFirstFrame
