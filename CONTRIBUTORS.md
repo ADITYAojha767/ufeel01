@@ -15,5 +15,6 @@
 | [@Cedric-Martz](https://github.com/Cedric-Martz) | Bug reports ([#34](https://github.com/UFeel-dev/ufeel/issues/34), [#36](https://github.com/UFeel-dev/ufeel/issues/36)) |
 | [@Bilelkihal](https://github.com/Bilelkihal) | Hardware-free test proposal ([#59](https://github.com/UFeel-dev/ufeel/issues/59)) |
 | [@aimericdrk](https://github.com/aimericdrk) | Native macOS build ([#79](https://github.com/UFeel-dev/ufeel/pull/79), in review) |
+| [@alarape64](https://github.com/alarape64) | Watch packets with trailing characters rejected ([#120](https://github.com/UFeel-dev/ufeel/pull/120), for [#110](https://github.com/UFeel-dev/ufeel/issues/110)) |
 
 Release notes also credit the contributors of each version.

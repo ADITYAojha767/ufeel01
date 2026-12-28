@@ -2,22 +2,19 @@ version: 2
 
 updates:
   - package-ecosystem: "nuget"
-    directory: "/tests/test-harnesses/csharp/UFeel.TestHarness"
+    directories:
+      - "/Adapters/csharp/UFeel.Core"
+      - "/tests/unit/csharp/UFeel.Core.Tests"
+      - "/tests/test-harnesses/csharp/UFeel.TestHarness"
     schedule:
       interval: "weekly"
+    groups:
+      csharp:
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
-    schedule:
-      interval: "weekly"
-
-  - package-ecosystem: "nuget"
-    directory: "/Adapters/csharp/UFeel.Core"
-    schedule:
-      interval: "weekly"
-
-  - package-ecosystem: "nuget"
-    directory: "/tests/unit/csharp/UFeel.Core.Tests"
     schedule:
       interval: "weekly"
 
@@ -25,8 +22,5 @@ updates:
     directory: "/docker/linux"
     schedule:
       interval: "weekly"
-
-  - package-ecosystem: "gitsubmodule"
-    directory: "/"
-    schedule:
-      interval: "weekly"
+    ignore:
+      - dependency-name: "ubuntu"
