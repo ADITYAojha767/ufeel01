@@ -157,6 +157,29 @@ auto makeFrame(
 } // namespace
 
 TEST(
+    WrapperBehaviorTest, InvalidFrameStillForwardsMixedUpdates
+)
+{
+    TestProcessor test;
+    EXPECT_EQ(
+        ufeel_update_from_frame(&test.processor, UFEEL_DETECTION_HEART_RATE, nullptr),
+        UFEEL_STATUS_INVALID_FRAME
+    );
+    EXPECT_EQ(test.backend->lastFrameDetections, UFEEL_DETECTION_HEART_RATE);
+
+    constexpr auto features = UFEEL_DETECTION_EMOTIONS | UFEEL_DETECTION_HEART_RATE;
+    EXPECT_EQ(
+        ufeel_update_from_frame(&test.processor, features, nullptr), UFEEL_STATUS_INVALID_FRAME
+    );
+    EXPECT_EQ(test.backend->lastFrameDetections, features);
+
+    const UFeelFrame empty{};
+    constexpr auto speech = UFEEL_DETECTION_EMOTIONS | UFEEL_DETECTION_SPEECH_TO_TEXT;
+    EXPECT_EQ(ufeel_update_from_frame(&test.processor, speech, &empty), UFEEL_STATUS_INVALID_FRAME);
+    EXPECT_EQ(test.backend->lastFrameDetections, speech);
+}
+
+TEST(
     WrapperBehaviorTest, ProcessorUpdateAndFrameApisMapBackendStatuses
 )
 {

@@ -34,6 +34,7 @@ public:
 
     std::uint32_t unsupportedFeatures = None;
     DataProcessorStatus updateStatus = DataProcessorStatus::Ok;
+    std::uint32_t lastFrameDetections = None;
     DataProcessorStatus updateFrameStatus = DataProcessorStatus::Ok;
     std::chrono::milliseconds updateFrameDelay{0};
     std::atomic<int> updateFrameCalls = 0;
@@ -263,7 +264,7 @@ public:
         std::uint32_t detectionType, const cv::Mat& inputFrame
     ) -> DataProcessorStatus override
     {
-        static_cast<void>(detectionType);
+        lastFrameDetections = detectionType;
         static_cast<void>(inputFrame);
         return updateStatus;
     }

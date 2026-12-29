@@ -759,6 +759,7 @@ auto ufeel_update_from_frame(
             const cv::Mat frameConverted = convertFrame(frame, FrameCopyPolicy::Borrow);
             if (frameConverted.empty())
             {
+                processor->processor->updateFromFrame(detectionType, frameConverted);
                 return UFEEL_STATUS_INVALID_FRAME;
             }
 

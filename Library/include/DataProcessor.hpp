@@ -225,6 +225,8 @@ private:
     void releaseFrame();
     void markFrameUnavailable(uint32_t detectionType);
     void processCurrentFrame(uint32_t detectionType);
+    auto finishUpdate(uint32_t detectionType, DataProcessorStatus frameStatus)
+        -> DataProcessorStatus;
     void recognizeFace();
     void followFace(const std::optional<cv::Rect2f>& face);
     void stopFollowingLostFace();
