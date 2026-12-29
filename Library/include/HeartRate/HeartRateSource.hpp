@@ -9,6 +9,9 @@
 #include <optional>
 #include <string_view>
 
+inline constexpr std::uint32_t kMinBpm = 20;
+inline constexpr std::uint32_t kMaxBpm = 250;
+
 struct HeartRateResult
 {
     std::uint32_t bpm;

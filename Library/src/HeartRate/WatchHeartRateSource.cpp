@@ -40,8 +40,6 @@
 namespace
 {
 
-constexpr std::uint32_t kMinBpm = 20;
-constexpr std::uint32_t kMaxBpm = 250;
 constexpr int kPollTimeoutMs = 200;
 
 auto parseBpm(
