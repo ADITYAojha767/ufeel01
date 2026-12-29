@@ -759,6 +759,14 @@ auto ufeel_update_from_frame(
             const cv::Mat frameConverted = convertFrame(frame, FrameCopyPolicy::Borrow);
             if (frameConverted.empty())
             {
+                // Only mixed requests need partial work. The C API still rejects
+                // a missing frame even for a request that could run without it.
+                constexpr auto frameFree =
+                    UFEEL_DETECTION_HEART_RATE | UFEEL_DETECTION_SPEECH_TO_TEXT;
+                if ((detectionType & frameFree) != 0 && (detectionType & ~frameFree) != 0)
+                {
+                    processor->processor->updateFromFrame(detectionType, frameConverted);
+                }
                 return UFEEL_STATUS_INVALID_FRAME;
             }
 

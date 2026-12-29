@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- **Mixed updates**: a missing or invalid video frame no longer stops a requested heart rate or speech update. The call still returns the frame error.
 - **Heart rate**: a watch packet with characters after the number, such as `72.5x`, is ignored instead of being read as 72.
 
 ### Internal

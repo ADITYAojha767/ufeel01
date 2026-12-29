@@ -435,6 +435,64 @@ TEST(
 }
 
 TEST(
+    DataProcessorTest, MissingCaptureStillUpdatesSpeechAndHeartRate
+)
+{
+    speech_to_text_test::VoskFake::reset();
+    auto processor = startSpeech();
+
+    EXPECT_EQ(
+        processor->update(Emotions | Speech | HeartRate), DataProcessorStatus::FrameUnavailable
+    );
+    EXPECT_EQ(processor->getEmotions().status, EmotionStatus::FrameUnavailable);
+    EXPECT_EQ(processor->getSpeechToText().status, SpeechToTextStatus::Valid);
+    EXPECT_EQ(processor->getSpeechToText().text, "hello");
+    EXPECT_EQ(processor->getHeartRate().status, kHeartRate.status);
+    EXPECT_EQ(processor->getHeartRate().bpm, kHeartRate.bpm);
+}
+
+TEST(
+    DataProcessorTest, MissingCurrentFrameStillUpdatesHeartRate
+)
+{
+    auto processor = createProcessor();
+    EXPECT_EQ(
+        processor.updateFromCurrentFrame(Emotions | HeartRate),
+        DataProcessorStatus::FrameUnavailable
+    );
+    EXPECT_EQ(processor.getEmotions().status, EmotionStatus::FrameUnavailable);
+    EXPECT_EQ(processor.getHeartRate().bpm, kHeartRate.bpm);
+}
+
+TEST(
+    DataProcessorTest, InvalidProvidedFrameStillUpdatesHeartRate
+)
+{
+    auto processor = createProcessor();
+    EXPECT_EQ(
+        processor.updateFromFrame(Emotions | HeartRate, cv::Mat{}),
+        DataProcessorStatus::InvalidFrame
+    );
+    EXPECT_EQ(processor.getEmotions().status, EmotionStatus::FrameUnavailable);
+    EXPECT_EQ(processor.getHeartRate().bpm, kHeartRate.bpm);
+}
+
+TEST(
+    DataProcessorTest, FrameFailureSkipsUnrequestedAndInvalidFeatures
+)
+{
+    auto processor = createProcessor();
+    const auto before = processor.getHeartRate();
+    EXPECT_EQ(processor.update(Emotions), DataProcessorStatus::FrameUnavailable);
+    EXPECT_EQ(processor.getHeartRate().bpm, before.bpm);
+    EXPECT_EQ(
+        processor.update(Emotions | HeartRate | (1U << 8U)),
+        DataProcessorStatus::InvalidDetectionType
+    );
+    EXPECT_EQ(processor.getHeartRate().bpm, before.bpm);
+}
+
+TEST(
     DataProcessorTest, FrameFailureUpdatesOnlyRequestedFeatureResults
 )
 {

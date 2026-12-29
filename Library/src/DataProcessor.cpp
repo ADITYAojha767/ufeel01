@@ -438,7 +438,7 @@ void DataProcessor::markFrameUnavailable(
 }
 
 void DataProcessor::processCurrentFrame(
-    uint32_t detectionType
+    [[maybe_unused]] uint32_t detectionType
 )
 {
     stopFollowingLostFace();
@@ -472,6 +472,22 @@ void DataProcessor::processCurrentFrame(
         bodyTracking_ = bodyTrackingDetector_->process(frame_);
     }
 #endif
+}
+
+auto DataProcessor::finishUpdate(
+    uint32_t detectionType, DataProcessorStatus frameStatus
+) -> DataProcessorStatus
+{
+    if (frameStatus == DataProcessorStatus::Ok)
+    {
+        processCurrentFrame(detectionType);
+    }
+    else
+    {
+        markFrameUnavailable(detectionType);
+    }
+
+    // Speech and heart rate have their own inputs, even when the frame is missing.
     if (hasDetection(detectionType, Speech))
     {
         updateSpeechToText();
@@ -480,6 +496,7 @@ void DataProcessor::processCurrentFrame(
     {
         updateHeartRate();
     }
+    return frameStatus;
 }
 
 auto DataProcessor::updateFromFrame(
@@ -491,18 +508,9 @@ auto DataProcessor::updateFromFrame(
         return status;
     }
 
-    if (needsVideoFrame(detectionType))
-    {
-        const auto frameStatus = setFrame(image);
-        if (frameStatus != DataProcessorStatus::Ok)
-        {
-            markFrameUnavailable(detectionType);
-            return frameStatus;
-        }
-    }
-
-    processCurrentFrame(detectionType);
-    return DataProcessorStatus::Ok;
+    const auto frameStatus =
+        needsVideoFrame(detectionType) ? setFrame(image) : DataProcessorStatus::Ok;
+    return finishUpdate(detectionType, frameStatus);
 }
 
 auto DataProcessor::updateFromCurrentFrame(
@@ -514,14 +522,10 @@ auto DataProcessor::updateFromCurrentFrame(
         return status;
     }
 
-    if (needsVideoFrame(detectionType) && currentFrame().empty())
-    {
-        markFrameUnavailable(detectionType);
-        return DataProcessorStatus::FrameUnavailable;
-    }
-
-    processCurrentFrame(detectionType);
-    return DataProcessorStatus::Ok;
+    const auto frameStatus = needsVideoFrame(detectionType) && currentFrame().empty()
+                                 ? DataProcessorStatus::FrameUnavailable
+                                 : DataProcessorStatus::Ok;
+    return finishUpdate(detectionType, frameStatus);
 }
 
 auto DataProcessor::update(
@@ -533,18 +537,9 @@ auto DataProcessor::update(
         return status;
     }
 
-    if (needsVideoFrame(detectionType))
-    {
-        const auto frameStatus = captureFrame();
-        if (frameStatus != DataProcessorStatus::Ok)
-        {
-            markFrameUnavailable(detectionType);
-            return frameStatus;
-        }
-    }
-
-    processCurrentFrame(detectionType);
-    return DataProcessorStatus::Ok;
+    const auto frameStatus =
+        needsVideoFrame(detectionType) ? captureFrame() : DataProcessorStatus::Ok;
+    return finishUpdate(detectionType, frameStatus);
 }
 
 auto DataProcessor::updateEmotions() -> DataProcessorStatus
