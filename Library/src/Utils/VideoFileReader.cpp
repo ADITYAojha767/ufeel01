@@ -29,8 +29,12 @@ auto open(
     const auto file = pathFromUtf8(utf8Path);
     const std::string path = narrowPath(file);
     std::error_code error;
-    const bool isPattern = utf8Path.contains('%') && !std::filesystem::is_regular_file(file, error);
-    if (isPattern || cv::haveImageReader(path))
+    const bool isFile = std::filesystem::is_regular_file(file, error);
+    if (!isFile && !utf8Path.contains('%'))
+    {
+        return false;
+    }
+    if (!isFile || cv::haveImageReader(path))
     {
         return capture.open(path, cv::CAP_IMAGES);
     }
