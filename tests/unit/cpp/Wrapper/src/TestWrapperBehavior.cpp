@@ -165,7 +165,7 @@ TEST(
         ufeel_update_from_frame(&test.processor, UFEEL_DETECTION_HEART_RATE, nullptr),
         UFEEL_STATUS_INVALID_FRAME
     );
-    EXPECT_EQ(test.backend->lastFrameDetections, None);
+    EXPECT_EQ(test.backend->lastFrameDetections, UFEEL_DETECTION_HEART_RATE);
 
     constexpr auto features = UFEEL_DETECTION_EMOTIONS | UFEEL_DETECTION_HEART_RATE;
     EXPECT_EQ(

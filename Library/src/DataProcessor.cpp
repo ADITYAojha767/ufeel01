@@ -487,7 +487,6 @@ auto DataProcessor::finishUpdate(
         markFrameUnavailable(detectionType);
     }
 
-    // Speech and heart rate have their own inputs, even when the frame is missing.
     if (hasDetection(detectionType, Speech))
     {
         updateSpeechToText();
