@@ -11,11 +11,13 @@
 ![C#](https://img.shields.io/badge/c%23-%23239120.svg?style=for-the-badge&logo=csharp&logoColor=white)
 ![Espressif](https://img.shields.io/badge/espressif-E7352C.svg?style=for-the-badge&logo=espressif&logoColor=white)
 
-UFeel is a native library for games. In Fireflies, one of the [demo games](https://github.com/UFeel-dev/ufeel-godot-game-hub), a webcam follows the hand of the player:
+UFeel is a native library that lets a game react to the player, using a webcam, a microphone and a heart-rate sensor.
 
 ![Fireflies, with the tracked hand catching a firefly](docs/assets/fireflies.png)
 
-From a webcam, a microphone and a heart-rate sensor, UFeel gives:
+*In Fireflies, one of the [demo games](https://github.com/UFeel-dev/ufeel-godot-game-hub), you pinch the fireflies to catch them.*
+
+UFeel gives your game:
 
 | Reading | What you get |
 | --- | --- |
