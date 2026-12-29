@@ -16,16 +16,23 @@ class OpenCvCamera final : public CameraDevice
 {
 public:
 
+    explicit OpenCvCamera(
+        std::unique_ptr<cv::VideoCapture> capture
+    )
+        : capture_(std::move(capture))
+    {
+    }
+
     auto open(
         const CameraSettings& settings
     ) -> bool override
     {
 #ifdef _WIN32
         const int index = settings.path.empty() ? settings.index : std::stoi(settings.path);
-        const bool opened = capture_.open(index, cv::CAP_MSMF);
+        const bool opened = capture_->open(index, cv::CAP_MSMF);
 #else
-        const bool opened = settings.path.empty() ? capture_.open(settings.index)
-                                                  : capture_.open(settings.path, cv::CAP_V4L2);
+        const bool opened = settings.path.empty() ? capture_->open(settings.index)
+                                                  : capture_->open(settings.path, cv::CAP_V4L2);
 #endif
         if (!opened)
         {
@@ -34,16 +41,16 @@ public:
 
         if (settings.format == CameraFormat::Mjpg)
         {
-            capture_.set(cv::CAP_PROP_FOURCC, cv::VideoWriter::fourcc('M', 'J', 'P', 'G'));
+            capture_->set(cv::CAP_PROP_FOURCC, cv::VideoWriter::fourcc('M', 'J', 'P', 'G'));
         }
         else if (settings.format == CameraFormat::Yuyv)
         {
-            capture_.set(cv::CAP_PROP_FOURCC, cv::VideoWriter::fourcc('Y', 'U', 'Y', 'V'));
+            capture_->set(cv::CAP_PROP_FOURCC, cv::VideoWriter::fourcc('Y', 'U', 'Y', 'V'));
         }
         if (settings.width > 0 && settings.height > 0)
         {
-            capture_.set(cv::CAP_PROP_FRAME_WIDTH, settings.width);
-            capture_.set(cv::CAP_PROP_FRAME_HEIGHT, settings.height);
+            capture_->set(cv::CAP_PROP_FRAME_WIDTH, settings.width);
+            capture_->set(cv::CAP_PROP_FRAME_HEIGHT, settings.height);
         }
         decoded_ = false;
         return true;
@@ -54,11 +61,11 @@ public:
         if (!decoded_)
         {
             // ! v4l2 grabs the same frame again until the first one is decoded
-            decoded_ = capture_.read(first_);
+            decoded_ = capture_->read(first_);
             return decoded_;
         }
         first_.release();
-        return capture_.grab();
+        return capture_->grab();
     }
 
     auto retrieve(
@@ -70,28 +77,35 @@ public:
             frame = first_;
             return true;
         }
-        return capture_.retrieve(frame);
+        return capture_->retrieve(frame);
     }
 
     void release() override
     {
-        capture_.release();
+        capture_->release();
     }
 
 private:
 
-    cv::VideoCapture capture_;
+    std::unique_ptr<cv::VideoCapture> capture_;
     cv::Mat first_;
     bool decoded_ = false;
 };
 
 } // namespace
 
+auto makeOpenCvCamera(
+    std::unique_ptr<cv::VideoCapture> capture
+) -> std::unique_ptr<CameraDevice>
+{
+    return std::make_unique<OpenCvCamera>(std::move(capture));
+}
+
 CameraReader::CameraReader(
     CameraSettings settings, std::unique_ptr<CameraDevice> device, Clock::duration retryInterval
 )
     : settings_(std::move(settings))
-    , device_(device ? std::move(device) : std::make_unique<OpenCvCamera>())
+    , device_(device ? std::move(device) : makeOpenCvCamera(std::make_unique<cv::VideoCapture>()))
     , retryInterval_(retryInterval)
 {
     static_cast<void>(open());

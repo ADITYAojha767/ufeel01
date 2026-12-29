@@ -3,10 +3,15 @@
 #include "opencv2/core/hal/interface.h"
 #include "opencv2/core/mat.hpp"
 #include "opencv2/core/types.hpp"
+#include "opencv2/videoio.hpp"
 
 #include <chrono>
+#include <cstdint>
 #include <gtest/gtest.h>
+#include <map>
 #include <memory>
+#include <string>
+#include <utility>
 
 namespace
 {
@@ -74,6 +79,91 @@ auto makeReader(
 {
     return std::make_unique<CameraReader>(
         CameraSettings{}, std::make_unique<FakeCamera>(state), retryInterval
+    );
+}
+
+struct CaptureState
+{
+    bool canOpen = true;
+    bool delivers = true;
+    std::string source;
+    std::map<int, double> settings;
+    int frame = 1;
+    bool decoded = false;
+    bool released = false;
+};
+
+class FakeCapture final : public cv::VideoCapture
+{
+public:
+
+    explicit FakeCapture(
+        CaptureState& state
+    )
+        : state_(&state)
+    {
+    }
+
+    using cv::VideoCapture::open;
+
+    auto open(
+        const std::string& filename, int /*apiPreference*/
+    ) -> bool override
+    {
+        state_->source = filename;
+        return state_->canOpen;
+    }
+
+    auto open(
+        int index, int /*apiPreference*/
+    ) -> bool override
+    {
+        state_->source = std::to_string(index);
+        return state_->canOpen;
+    }
+
+    void release() override
+    {
+        state_->released = true;
+    }
+
+    auto grab() -> bool override
+    {
+        if (state_->delivers && state_->decoded)
+        {
+            ++state_->frame;
+        }
+        return state_->delivers;
+    }
+
+    auto retrieve(
+        cv::OutputArray image, int /*flag*/
+    ) -> bool override
+    {
+        state_->decoded = true;
+        cv::Mat(2, 2, CV_8UC1, cv::Scalar::all(state_->frame)).copyTo(image);
+        return true;
+    }
+
+    auto set(
+        int property, double value
+    ) -> bool override
+    {
+        state_->settings[property] = value;
+        return true;
+    }
+
+private:
+
+    CaptureState* state_;
+};
+
+auto openCamera(
+    CaptureState& state, CameraSettings settings = {}
+) -> std::unique_ptr<CameraReader>
+{
+    return std::make_unique<CameraReader>(
+        std::move(settings), makeOpenCvCamera(std::make_unique<FakeCapture>(state))
     );
 }
 
@@ -169,4 +259,96 @@ TEST(
     EXPECT_EQ(reader->grab(), FrameRead::Frame);
     EXPECT_TRUE(reader->retrieve(frame));
     EXPECT_EQ(state.opens, 2);
+}
+
+TEST(
+    OpenCvCameraTest, OpensTheCameraOfTheSettings
+)
+{
+    CaptureState byIndex;
+    const auto first = openCamera(byIndex, {.index = 3});
+    EXPECT_EQ(byIndex.source, "3");
+    EXPECT_TRUE(byIndex.settings.empty());
+
+    CaptureState byPath;
+    const auto second = openCamera(byPath, {.index = 3, .path = "1"});
+    EXPECT_EQ(byPath.source, "1");
+}
+
+TEST(
+    OpenCvCameraTest, AsksForTheSizeAndFormat
+)
+{
+    CaptureState mjpg;
+    const auto first =
+        openCamera(mjpg, {.width = 1280, .height = 720, .format = CameraFormat::Mjpg});
+    EXPECT_EQ(mjpg.settings.at(cv::CAP_PROP_FRAME_WIDTH), 1280);
+    EXPECT_EQ(mjpg.settings.at(cv::CAP_PROP_FRAME_HEIGHT), 720);
+    EXPECT_EQ(mjpg.settings.at(cv::CAP_PROP_FOURCC), cv::VideoWriter::fourcc('M', 'J', 'P', 'G'));
+
+    CaptureState yuyv;
+    const auto second = openCamera(yuyv, {.width = 1280, .format = CameraFormat::Yuyv});
+    EXPECT_EQ(yuyv.settings.at(cv::CAP_PROP_FOURCC), cv::VideoWriter::fourcc('Y', 'U', 'Y', 'V'));
+    EXPECT_FALSE(yuyv.settings.contains(cv::CAP_PROP_FRAME_WIDTH));
+}
+
+TEST(
+    OpenCvCameraTest, ReportsACameraThatCannotBeOpened
+)
+{
+    CaptureState state{.canOpen = false};
+    const auto reader = openCamera(state, {.width = 640, .height = 480});
+
+    EXPECT_EQ(reader->grab(), FrameRead::CameraUnavailable);
+    EXPECT_TRUE(state.settings.empty());
+}
+
+TEST(
+    OpenCvCameraTest, ReturnsTheLastGrabbedFrame
+)
+{
+    CaptureState state;
+    auto reader = openCamera(state);
+    cv::Mat frame;
+
+    ASSERT_EQ(reader->grab(), FrameRead::Frame);
+    ASSERT_TRUE(reader->retrieve(frame));
+    EXPECT_EQ(frame.at<std::uint8_t>(0, 0), 1);
+
+    ASSERT_EQ(reader->grab(), FrameRead::Frame);
+    ASSERT_EQ(reader->grab(), FrameRead::Frame);
+    ASSERT_TRUE(reader->retrieve(frame));
+    EXPECT_EQ(frame.at<std::uint8_t>(0, 0), 3);
+
+    reader.reset();
+    EXPECT_TRUE(state.released);
+}
+
+TEST(
+    OpenCvCameraTest, MovesPastAFirstFrameThatIsNotRead
+)
+{
+    CaptureState state;
+    const auto reader = openCamera(state);
+    cv::Mat frame;
+
+    ASSERT_EQ(reader->grab(), FrameRead::Frame);
+    ASSERT_EQ(reader->grab(), FrameRead::Frame);
+    ASSERT_TRUE(reader->retrieve(frame));
+    EXPECT_EQ(frame.at<std::uint8_t>(0, 0), 2);
+}
+
+TEST(
+    OpenCvCameraTest, WaitsForACameraThatSendsNothingYet
+)
+{
+    CaptureState state{.delivers = false};
+    const auto reader = openCamera(state);
+    cv::Mat frame;
+
+    EXPECT_EQ(reader->grab(), FrameRead::NoFrame);
+
+    state.delivers = true;
+    EXPECT_EQ(reader->grab(), FrameRead::Frame);
+    EXPECT_TRUE(reader->retrieve(frame));
 }
