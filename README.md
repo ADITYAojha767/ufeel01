@@ -11,7 +11,11 @@
 ![C#](https://img.shields.io/badge/c%23-%23239120.svg?style=for-the-badge&logo=csharp&logoColor=white)
 ![Espressif](https://img.shields.io/badge/espressif-E7352C.svg?style=for-the-badge&logo=espressif&logoColor=white)
 
-UFeel is a native library for games. From a webcam, a microphone and a heart-rate sensor, it gives:
+UFeel is a native library for games. In Fireflies, one of the [demo games](https://github.com/UFeel-dev/ufeel-godot-game-hub), a webcam follows the hand of the player:
+
+![Fireflies, with the tracked hand catching a firefly](docs/assets/fireflies.png)
+
+From a webcam, a microphone and a heart-rate sensor, UFeel gives:
 
 | Reading | What you get |
 | --- | --- |
@@ -23,7 +27,7 @@ UFeel is a native library for games. From a webcam, a microphone and a heart-rat
 | [Speech to text](docs/speech-to-text.md) | What the player says, in French, English or German |
 | [Heart rate](docs/heart-rate.md) | Beats per minute and variability, from a strap, a watch or a sensor |
 
-Everything runs on the player's computer, and nothing is sent. UFeel runs on Linux and Windows. macOS is [in progress](https://github.com/UFeel-dev/ufeel/pull/79). The readings are estimates, not medical data (see the [disclaimer](DISCLAIMER.md)).
+Everything runs on the player's computer, and nothing is sent. UFeel runs on Linux and Windows. macOS support is [on hold](https://github.com/UFeel-dev/ufeel/pull/79). The readings are estimates, not medical data (see the [disclaimer](DISCLAIMER.md)).
 
 ## Where to start
 
