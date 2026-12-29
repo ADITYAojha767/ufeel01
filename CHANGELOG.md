@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Logs**: messages on stderr start with their UTC time, such as `2026-12-29T07:41:53.120Z [UFeel] warning: ...`. The log callback does not change.
+
 ### Fixed
 
 - **Heart rate**: a watch packet with characters after the number, such as `72.5x`, is ignored instead of being read as 72.

@@ -1,6 +1,7 @@
 #include "Utils/Log.hpp"
 
 #include <gtest/gtest.h>
+#include <regex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -34,4 +35,18 @@ TEST(
     EXPECT_NO_THROW(logMessage(LogLevel::Info, "message"));
 
     setLogHandler(nullptr);
+}
+
+TEST(
+    LogTest, WritesTheUtcTimeAndTheLevelToStderrByDefault
+)
+{
+    testing::internal::CaptureStderr();
+    logMessage(LogLevel::Warning, "Camera lost");
+    const std::string output = testing::internal::GetCapturedStderr();
+
+    const std::regex line(
+        R"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z \[UFeel\] warning: Camera lost\r?\n)"
+    );
+    EXPECT_TRUE(std::regex_match(output, line)) << output;
 }
