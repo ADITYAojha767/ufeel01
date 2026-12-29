@@ -8,12 +8,10 @@
 
 #include <chrono>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <system_error>
 #include <thread>
 
@@ -24,41 +22,6 @@ constexpr double kFallbackFramesPerSecond = 30.0;
 constexpr double kMinimumFramesPerSecond = 1.0;
 constexpr std::chrono::seconds kMaximumDelay{1};
 
-// CAP_IMAGES accepts a single %d or %u with optional padding and a one-digit
-// width. It tries frame zero, then frame one. Probe those files without
-// passing a missing path (or a literal '%' in a directory name) to OpenCV.
-auto hasFirstFrame(
-    const std::string& pattern
-) -> bool
-{
-    const auto start = pattern.find('%');
-    if (start == std::string::npos || start != pattern.rfind('%'))
-    {
-        return false;
-    }
-    auto rest = std::string_view(pattern).substr(start + 1);
-    const bool zeroPad = rest.starts_with('0');
-    if (zeroPad)
-    {
-        rest.remove_prefix(1);
-    }
-    std::string padding;
-    if (!rest.empty() && rest.front() >= '1' && rest.front() <= '9')
-    {
-        padding.assign(static_cast<std::size_t>(rest.front() - '1'), zeroPad ? '0' : ' ');
-        rest.remove_prefix(1);
-    }
-    if (!rest.starts_with('d') && !rest.starts_with('u'))
-    {
-        return false;
-    }
-    const auto prefix = pattern.substr(0, start) + padding;
-    const auto suffix = std::string(rest.substr(1));
-    std::error_code error;
-    return std::filesystem::is_regular_file(pathFromUtf8(prefix + '0' + suffix), error) ||
-           std::filesystem::is_regular_file(pathFromUtf8(prefix + '1' + suffix), error);
-}
-
 auto open(
     cv::VideoCapture& capture, const std::string& utf8Path
 ) -> bool
@@ -66,11 +29,12 @@ auto open(
     const auto file = pathFromUtf8(utf8Path);
     const std::string path = narrowPath(file);
     std::error_code error;
-    if (!std::filesystem::is_regular_file(file, error))
+    const bool isFile = std::filesystem::is_regular_file(file, error);
+    if (!isFile && !utf8Path.contains('%'))
     {
-        return hasFirstFrame(utf8Path) && capture.open(path, cv::CAP_IMAGES);
+        return false;
     }
-    if (cv::haveImageReader(path))
+    if (!isFile || cv::haveImageReader(path))
     {
         return capture.open(path, cv::CAP_IMAGES);
     }

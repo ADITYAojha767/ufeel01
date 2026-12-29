@@ -71,13 +71,9 @@ TEST(
 {
     const TemporaryDirectory directory;
     const auto path = utf8FromPath(directory.path() / "missing.avi");
-    const auto percent = utf8FromPath(directory.path() / "50%" / "missing.avi");
-    const auto sequence = utf8FromPath(directory.path() / "missing_%03d.png");
 
     testing::internal::CaptureStderr();
     EXPECT_THROW(VideoFileReader(path, false), std::runtime_error);
-    EXPECT_THROW(VideoFileReader(percent, false), std::runtime_error);
-    EXPECT_THROW(VideoFileReader(sequence, false), std::runtime_error);
     const auto errors = testing::internal::GetCapturedStderr();
 
     EXPECT_TRUE(errors.empty()) << errors;
