@@ -14,7 +14,8 @@
 | [@ManishjangirIITG](https://github.com/ManishjangirIITG) | clang-tidy fixes ([#23](https://github.com/UFeel-dev/ufeel/issues/23), [#26](https://github.com/UFeel-dev/ufeel/pull/26)), third-party headers excluded from the analysis ([#25](https://github.com/UFeel-dev/ufeel/pull/25)) |
 | [@Cedric-Martz](https://github.com/Cedric-Martz) | Bug reports ([#34](https://github.com/UFeel-dev/ufeel/issues/34), [#36](https://github.com/UFeel-dev/ufeel/issues/36)) |
 | [@Bilelkihal](https://github.com/Bilelkihal) | Hardware-free test proposal ([#59](https://github.com/UFeel-dev/ufeel/issues/59)) |
-| [@aimericdrk](https://github.com/aimericdrk) | Native macOS build ([#79](https://github.com/UFeel-dev/ufeel/pull/79), in review) |
+| [@aimericdrk](https://github.com/aimericdrk) | Native macOS build ([#79](https://github.com/UFeel-dev/ufeel/pull/79), on hold) |
 | [@alarape64](https://github.com/alarape64) | Watch packets with trailing characters rejected ([#120](https://github.com/UFeel-dev/ufeel/pull/120), for [#110](https://github.com/UFeel-dev/ufeel/issues/110)) |
+| [@facelessdevhack](https://github.com/facelessdevhack) | OpenCV warnings for a missing video removed ([#133](https://github.com/UFeel-dev/ufeel/pull/133), for [#114](https://github.com/UFeel-dev/ufeel/issues/114)), heart rate and speech updated without a camera frame ([#135](https://github.com/UFeel-dev/ufeel/pull/135), for [#112](https://github.com/UFeel-dev/ufeel/issues/112)) |
 
 Release notes also credit the contributors of each version.

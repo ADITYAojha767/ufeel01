@@ -18,6 +18,7 @@ You can propose changes to everything, but these areas need an issue first, and 
 ## Make your change
 
 - Follow the structure and style of the code around it.
+- Keep code comments to a minimum. Write one only for something the code cannot show and a developer would get wrong.
 - Keep the public APIs compatible, and update the documentation when they grow.
 - Avoid new dependencies, and code that works on one platform only.
 - Add a test for every bug you fix and every feature you add. Where it goes is in [Testing](docs/testing.md#rules).
