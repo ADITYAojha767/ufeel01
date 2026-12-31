@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Heart rate**: logs a warning once when a working dedicated sensor fails (with the reason) and an info message once when it recovers.
+
 ### Changed
 
 - **Logs**: messages on stderr start with their UTC time, such as `2026-12-29T07:41:53.120Z [UFeel] warning: ...`. The log callback does not change.
