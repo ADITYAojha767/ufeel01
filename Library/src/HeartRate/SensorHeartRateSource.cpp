@@ -65,9 +65,15 @@ auto SensorHeartRateSource::poll() const -> HeartRateResult
     {
         try
         {
-            nlohmann::json j = nlohmann::json::parse(r.text);
-
-            result.bpm = j.at("bpm").get<std::uint32_t>();
+            const auto bpm = nlohmann::json::parse(r.text).at("bpm").get<double>();
+            if (bpm >= kMinBpm && bpm <= kMaxBpm)
+            {
+                result.bpm = static_cast<std::uint32_t>(bpm);
+            }
+            else
+            {
+                result.status = HeartRateStatus::JsonParseOutOfRange;
+            }
         }
         catch (const nlohmann::json::parse_error& e)
         {

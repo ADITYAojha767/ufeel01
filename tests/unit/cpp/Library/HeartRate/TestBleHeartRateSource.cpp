@@ -371,6 +371,24 @@ TEST_F(
 }
 
 TEST_F(
+    BleHeartRateSourceTest, IgnoresABpmOutsideTheBounds
+)
+{
+    addConnectedStrap();
+    const BleHeartRateSource source(kFastTimings);
+    ASSERT_TRUE(streamUntilRead(source, 64));
+
+    for (int i = 0; i < 4; ++i)
+    {
+        bluez_->sendValue(kStrapMeasurement, valueWithIntervals(19, 1024, 1034));
+        bluez_->sendValue(kStrapMeasurement, valueWithIntervals(251, 1024, 1034));
+    }
+
+    ASSERT_TRUE(waitUntil([&source] -> bool { return source.variability().has_value(); }));
+    EXPECT_EQ(source.read().bpm, 64U);
+}
+
+TEST_F(
     BleHeartRateSourceTest, IgnoresSignalsThatCarryNoMeasurement
 )
 {

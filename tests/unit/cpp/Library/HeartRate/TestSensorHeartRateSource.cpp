@@ -6,7 +6,9 @@
 #include "Library/TestSupport/EnvironmentVariable.hpp"
 #endif
 
+#include <cstdint>
 #include <gtest/gtest.h>
+#include <string>
 
 TEST(
     SensorHeartRateSourceTest, ReadsBpmFromSuccessfulJsonResponse
@@ -74,6 +76,37 @@ TEST(
 
     EXPECT_EQ(result.bpm, 0U);
     EXPECT_EQ(result.status, HeartRateStatus::JsonParseOutOfRange);
+}
+
+TEST(
+    SensorHeartRateSourceTest, RejectsABpmOutsideTheBounds
+)
+{
+    for (const std::string bpm : {"900", "251", "19", "5", "0", "-5", "4294967368"})
+    {
+        const LocalHttpServer server(200, R"({"bpm": )" + bpm + "}");
+        ASSERT_TRUE(server.isReady());
+        const SensorHeartRateSource source(server.url());
+
+        const auto result = waitForHeartRate(source, HeartRateStatus::JsonParseOutOfRange);
+
+        EXPECT_EQ(result.bpm, 0U) << bpm;
+        EXPECT_EQ(result.status, HeartRateStatus::JsonParseOutOfRange) << bpm;
+    }
+}
+
+TEST(
+    SensorHeartRateSourceTest, AcceptsTheBounds
+)
+{
+    for (const std::uint32_t bpm : {20U, 250U})
+    {
+        const LocalHttpServer server(200, R"({"bpm": )" + std::to_string(bpm) + "}");
+        ASSERT_TRUE(server.isReady());
+        const SensorHeartRateSource source(server.url());
+
+        EXPECT_EQ(waitForHeartRate(source, HeartRateStatus::Valid, bpm).bpm, bpm);
+    }
 }
 
 TEST(

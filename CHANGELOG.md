@@ -13,6 +13,7 @@
 - **Mixed updates**: a missing or invalid video frame no longer stops a requested heart rate or speech update. The call still returns the frame error.
 - **Video input**: a missing video file now returns the usual creation error without extra OpenCV warnings on stderr.
 - **Heart rate**: a watch packet with characters after the number, such as `72.5x`, is ignored instead of being read as 72.
+- **Heart rate**: impossible values of a sensor or a Bluetooth device, outside 20 to 250 bpm, are ignored.
 
 ### Internal
 

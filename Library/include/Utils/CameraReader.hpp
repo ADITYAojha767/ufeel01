@@ -10,6 +10,13 @@
 #include <optional>
 #include <string>
 
+namespace cv
+{
+
+class VideoCapture;
+
+} // namespace cv
+
 enum class FrameRead : std::uint8_t
 {
     Frame,
@@ -34,6 +41,9 @@ public:
     [[nodiscard]] virtual auto retrieve(cv::Mat& frame) -> bool = 0;
     virtual void release() = 0;
 };
+
+[[nodiscard]] auto makeOpenCvCamera(std::unique_ptr<cv::VideoCapture> capture)
+    -> std::unique_ptr<CameraDevice>;
 
 class CameraReader
 {

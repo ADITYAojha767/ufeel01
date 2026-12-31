@@ -92,7 +92,7 @@ The C API always uses `Auto`.
 | `NO_DATA` | 8 | Nothing received, or last reading older than 5 seconds (12 for the watch app) |
 | `REQUEST_FAILED` | 9 | The dedicated sensor did not answer |
 | `JSON_PARSE_ERROR` | 10 | The dedicated sensor sent invalid JSON |
-| `JSON_PARSE_OUT_OF_RANGE` | 11 | The dedicated sensor sent no `bpm` |
+| `JSON_PARSE_OUT_OF_RANGE` | 11 | The dedicated sensor sent no `bpm`, or one outside 20 to 250 |
 | `WRONG_PAIRING_CODE` | 12 | A watch is sending with another pairing code, or without one |
 
 ## Troubleshooting

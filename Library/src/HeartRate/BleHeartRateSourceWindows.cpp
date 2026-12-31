@@ -181,7 +181,7 @@ void BleHeartRateSource::receive(
     const HeartRateMeasurement& measurement
 )
 {
-    if (measurement.bpm > 0)
+    if (measurement.bpm >= kMinBpm && measurement.bpm <= kMaxBpm)
     {
         latest_.set({.bpm = measurement.bpm, .status = HeartRateStatus::Valid});
     }
