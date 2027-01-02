@@ -6,7 +6,7 @@
 
 ### Added
 
-- **Heart rate**: logs a warning once when a working dedicated sensor fails (with the reason) and an info message once when it recovers.
+- **Heart rate**: when a sensor that worked fails, the log gives the reason once, and once more when it comes back.
 
 ### Changed
 

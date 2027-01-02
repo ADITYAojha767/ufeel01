@@ -99,17 +99,17 @@ public:
     {
         return "http://127.0.0.1:" + std::to_string(port_);
     }
-  void setResponse(
-        int statusCode, std::string body, std::string headers = ""
+
+    void setResponse(
+        int statusCode, std::string body
     )
     {
-        const std::lock_guard<std::mutex> lock(mutex_);
+        const std::scoped_lock lock(mutex_);
         statusCode_ = statusCode;
         body_ = std::move(body);
-        headers_ = std::move(headers);
     }
 
-   private:
+private:
 
     void serve()
     {
@@ -126,27 +126,18 @@ public:
                 continue;
             }
 
-        std::array<char, 4096> request{};
+            const TestSocket client = ::accept(socket_, nullptr, nullptr);
+            if (client == kNoTestSocket)
+            {
+                continue;
+            }
+
+            std::array<char, 4096> request{};
             static_cast<void>(
                 ::recv(client, request.data(), static_cast<TestBufferLength>(request.size()), 0)
             );
 
-            int statusCode = 0;
-            std::string body;
-            std::string headers;
-            {
-                const std::lock_guard<std::mutex> lock(mutex_);
-                statusCode = statusCode_;
-                body = body_;
-                headers = headers_;
-            }
-
-            const std::string response = "HTTP/1.1 " + std::to_string(statusCode) +
-                                         " Test\r\n"
-                                         "Content-Type: application/json\r\n"
-                                         "Content-Length: " +
-                                         std::to_string(body.size()) + "\r\n" + headers +
-                                         "Connection: close\r\n\r\n" + body;
+            const std::string response = makeResponse();
             std::size_t sent = 0;
             while (sent < response.size())
             {
@@ -167,6 +158,17 @@ public:
         }
     }
 
+    [[nodiscard]] auto makeResponse() const -> std::string
+    {
+        const std::scoped_lock lock(mutex_);
+        return "HTTP/1.1 " + std::to_string(statusCode_) +
+               " Test\r\n"
+               "Content-Type: application/json\r\n"
+               "Content-Length: " +
+               std::to_string(body_.size()) + "\r\n" + headers_ + "Connection: close\r\n\r\n" +
+               body_;
+    }
+
     void closeSocket()
     {
         if (socket_ != kNoTestSocket)
@@ -176,6 +178,7 @@ public:
         }
     }
 
+    mutable std::mutex mutex_;
     int statusCode_{};
     std::string body_;
     std::string headers_;

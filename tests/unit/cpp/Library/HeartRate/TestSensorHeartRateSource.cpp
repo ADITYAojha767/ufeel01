@@ -2,37 +2,26 @@
 #include "HeartRate/UFeelHeartRateStatus.hpp"
 #include "Library/HeartRate/TestSupport/HeartRateTestHelpers.hpp"
 #include "Library/HeartRate/TestSupport/LocalHttpServer.hpp"
-#include "Library/HeartRate/TestSupport/TestSocket.hpp"
 #include "Utils/Log.hpp"
 #ifndef _WIN32
 #include "Library/TestSupport/EnvironmentVariable.hpp"
 #endif
 
-#include <cstdint>
-#include <gtest/gtest.h>
-#include <string>
-#include <array>
-#include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <gtest/gtest.h>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
-#include <utility>
+#include <thread>
 #include <vector>
-
-#ifdef _WIN32
-#include <winsock2.h>
-#else
-#include <arpa/inet.h>
-#include <asm-generic/socket.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <sys/socket.h>
-#endif
 
 namespace
 {
+
+constexpr auto kSeveralPolls = std::chrono::milliseconds(700);
 
 struct LogEntry
 {
@@ -69,35 +58,28 @@ public:
     }
 
     [[nodiscard]] auto count(
-        LogLevel level, std::string_view text = {}
+        LogLevel level, std::string_view text
     ) const -> int
     {
         const std::scoped_lock lock(mutex_);
         int found = 0;
         for (const auto& entry : entries_)
         {
-            if (entry.level == level && (text.empty() || entry.message.contains(text)))
-            {
-                ++found;
-            }
+            found += entry.level == level && entry.message.contains(text) ? 1 : 0;
         }
         return found;
     }
 
     [[nodiscard]] auto waitFor(
-        LogLevel level, std::string_view text, int occurrences = 1
+        LogLevel level, std::string_view text
     ) const -> bool
     {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-        while (std::chrono::steady_clock::now() < deadline)
+        while (count(level, text) == 0 && std::chrono::steady_clock::now() < deadline)
         {
-            if (count(level, text) >= occurrences)
-            {
-                return true;
-            }
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
-        return count(level, text) >= occurrences;
+        return count(level, text) > 0;
     }
 
 private:
@@ -105,7 +87,6 @@ private:
     mutable std::mutex mutex_;
     std::vector<LogEntry> entries_;
 };
-
 
 } // namespace
 
@@ -239,23 +220,25 @@ TEST(
 }
 
 TEST(
-    SensorHeartRateSourceTest, StaysSilentWhenSensorNeverResponds
+    SensorHeartRateSourceTest, StaysSilentWhenTheSensorNeverWorked
 )
 {
     const LogRecorder log;
-    const LocalHttpServer server(503, R"({"error": "unavailable"})");
+    const LocalHttpServer server(503, "");
     ASSERT_TRUE(server.isReady());
     const SensorHeartRateSource source(server.url());
 
-    const auto result = waitForHeartRate(source, HeartRateStatus::RequestFailed);
-    ASSERT_EQ(result.status, HeartRateStatus::RequestFailed);
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    ASSERT_EQ(
+        waitForHeartRate(source, HeartRateStatus::RequestFailed).status,
+        HeartRateStatus::RequestFailed
+    );
+    std::this_thread::sleep_for(kSeveralPolls);
 
     EXPECT_EQ(log.count(), 0U);
 }
 
 TEST(
-    SensorHeartRateSourceTest, LogsWarningOnceForRepeatedFailuresAfterWorking
+    SensorHeartRateSourceTest, LogsALostSensorOnce
 )
 {
     const LogRecorder log;
@@ -264,51 +247,34 @@ TEST(
     ASSERT_TRUE(server->isReady());
     const std::string url = server->url();
     const SensorHeartRateSource source(url);
-
     ASSERT_EQ(waitForHeartRate(source, HeartRateStatus::Valid, 72).status, HeartRateStatus::Valid);
-    EXPECT_EQ(log.count(), 0U);
 
     server.reset();
-    ASSERT_EQ(
-        waitForHeartRate(source, HeartRateStatus::RequestFailed).status,
-        HeartRateStatus::RequestFailed
-    );
-    ASSERT_TRUE(log.waitFor(LogLevel::Warning, "failed request"));
-    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    ASSERT_TRUE(log.waitFor(LogLevel::Warning, url + " failed: failed request"));
+    std::this_thread::sleep_for(kSeveralPolls);
 
-    EXPECT_EQ(log.count(LogLevel::Warning, "failed request"), 1);
-    EXPECT_EQ(log.count(LogLevel::Warning, url), 1);
-    EXPECT_EQ(log.count(LogLevel::Info), 0);
+    EXPECT_EQ(log.count(), 1U);
 }
 
 TEST(
-    SensorHeartRateSourceTest, LogsInfoOnceWhenSensorRecovers
+    SensorHeartRateSourceTest, LogsEachNewReasonAndTheRecoveryOnce
 )
 {
     const LogRecorder log;
-    LocalHttpServer server;
+    LocalHttpServer server(200, R"({"bpm": 72})");
     ASSERT_TRUE(server.isReady());
-    server.setResponse(200, R"({"bpm": 72})");
     const SensorHeartRateSource source(server.url());
-
     ASSERT_EQ(waitForHeartRate(source, HeartRateStatus::Valid, 72).status, HeartRateStatus::Valid);
-    EXPECT_EQ(log.count(), 0U);
 
-    server.setResponse(503, R"({"error": "unavailable"})");
-    ASSERT_EQ(
-        waitForHeartRate(source, HeartRateStatus::RequestFailed).status,
-        HeartRateStatus::RequestFailed
-    );
-    ASSERT_TRUE(log.waitFor(LogLevel::Warning, "failed request"));
-
+    server.setResponse(200, R"({"bpm": )");
+    ASSERT_TRUE(log.waitFor(LogLevel::Warning, "invalid JSON"));
+    server.setResponse(200, R"({"bpm": 900})");
+    ASSERT_TRUE(log.waitFor(LogLevel::Warning, "missing or out-of-range bpm"));
     server.setResponse(200, R"({"bpm": 76})");
-    ASSERT_EQ(waitForHeartRate(source, HeartRateStatus::Valid, 76).status, HeartRateStatus::Valid);
     ASSERT_TRUE(log.waitFor(LogLevel::Info, "recovered"));
-    const int recoveredRequests = server.requests();
-    ASSERT_TRUE(server.waitForRequests(recoveredRequests + 3));
+    std::this_thread::sleep_for(kSeveralPolls);
 
-    EXPECT_EQ(log.count(LogLevel::Warning, "failed request"), 1);
-    EXPECT_EQ(log.count(LogLevel::Info, "recovered"), 1);
+    EXPECT_EQ(log.count(), 3U);
 }
 
 #ifndef _WIN32
